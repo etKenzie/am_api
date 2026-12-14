@@ -16,6 +16,9 @@ EXTRADANA_LOAN_CONDITIONS = (
     f"l.duration != 1 AND l.disbursement != 4 AND l.loan_id NOT IN ({_AKU_CICIL_SETTING_IDS})"
 )
 AKU_CICIL_CONDITION = f"l.loan_id IN ({_AKU_CICIL_SETTING_IDS})"
+_EXTRADANA_SETTING_CONDITION = (
+    "l.loan_id IN (SELECT ls.id FROM loan_setting ls WHERE ls.loan_type LIKE 'Extradana%')"
+)
 KASBON_CONDITION = LOAN_CONDITIONS  # Same as LOAN_CONDITIONS; used in td_loan_history context
 
 # Union of kasbon + extradana + aku_cicil (single td_loan filter for combined queries)
@@ -6698,9 +6701,7 @@ def get_bad_debt_recovery_summary(db: Session,
 
         if loan_type in ("extradana", "aku_cicil"):
             if loan_type == "extradana":
-                loan_conditions_tl = (
-                    "l.loan_id IN (SELECT ls.id FROM loan_setting ls WHERE ls.loan_type LIKE 'Extradana%')"
-                )
+                loan_conditions_tl = _EXTRADANA_SETTING_CONDITION
             else:
                 loan_conditions_tl = loan_conditions
 
@@ -6807,6 +6808,163 @@ def get_bad_debt_recovery_summary(db: Session,
             "admin_fee_rate": 0,
             "loan_request_count": 0,
         }
+
+
+_BAD_DEBT_LIST_PAYMENTS_INSTALLMENT_SQL = """(
+        SELECT row_ref, amount, created_at,
+            SUM(amount) OVER (PARTITION BY row_ref ORDER BY created_at, payment_id ROWS UNBOUNDED PRECEDING) - amount AS paid_before
+        FROM (
+            SELECT p.id AS payment_id, p.loan_history_id AS row_ref, p.amount, p.created_at
+            FROM td_loan_payment p
+            WHERE p.status = 1 AND p.loan_history_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM td_loan_payment_allocation a WHERE a.payment_id = p.id)
+            UNION ALL
+            SELECT p.id, a.loan_history_id, a.amount, a.created_at
+            FROM td_loan_payment_allocation a
+            INNER JOIN td_loan_payment p ON p.id = a.payment_id AND p.status = 1
+        ) u
+    )"""
+
+_BAD_DEBT_LIST_PAYMENTS_LUMP_SQL = """(
+        SELECT p.loan_id AS row_ref, p.amount, p.created_at,
+            SUM(p.amount) OVER (PARTITION BY p.loan_id ORDER BY p.created_at, p.id ROWS UNBOUNDED PRECEDING) - p.amount AS paid_before
+        FROM td_loan_payment p
+        WHERE p.status = 1 AND p.loan_history_id IS NULL
+    )"""
+
+
+def _bad_debt_list_sources(loan_type: str, db: Session) -> list[tuple[str, str]]:
+    """(query, recovery date column) pairs for one product: rows closed M+3 or later, plus
+    M+3 partial payments on still-open rows. Same row sets as get_bad_debt_recovery_summary,
+    so the listed recovery_amount adds up to its total_recovery."""
+    select = f"""
+    SELECT
+        tk.nama AS employee_name,
+        tk.id_karyawan AS employee_id,
+        emp.keterangan AS employer,
+        src.keterangan AS sourced_to,
+        prj.keterangan AS project,
+        seg.keterangan AS segment,
+        ss.keterangan AS sub_segment,
+        pt.keterangan AS product_type,
+        '{loan_type}' AS loan_type,
+        l.id AS loan_id,"""
+    joins = _LOAN_GMC_JOINS + _project_management_join_sql(required=False) + _project_management_label_joins_sql()
+
+    if loan_type == "kasbon":
+        conditions = resolve_loan_conditions(loan_type, db)
+        remaining = "GREATEST(l.total_payment - pay.paid_before, 0)"
+        owed = f"ROUND({remaining} * l.total_loan / l.total_payment, 0)"
+        closed = f"""{select}
+        l.id AS row_id,
+        l.total_loan AS amount_owed,
+        COALESCE(l.admin_fee, 0) AS admin_fee,
+        l.repayment_date AS repayment_date,
+        l.payment_date AS recovery_date,
+        l.total_loan + COALESCE(l.admin_fee, 0) AS recovery_amount,
+        0 AS new_amount_owed
+    FROM td_loan l {joins}
+    WHERE {conditions}
+      AND l.loan_status = 2
+      AND {_BAD_DEBT_LUMP_PREDICATE}"""
+        partial = f"""{select}
+        l.id AS row_id,
+        {owed} AS amount_owed,
+        {remaining} - {owed} AS admin_fee,
+        l.repayment_date AS repayment_date,
+        pay.created_at AS recovery_date,
+        pay.amount AS recovery_amount,
+        GREATEST({remaining} - pay.amount, 0) AS new_amount_owed
+    FROM td_loan l {joins}
+    INNER JOIN {_BAD_DEBT_LIST_PAYMENTS_LUMP_SQL} pay ON pay.row_ref = l.id
+    WHERE {conditions}
+      AND l.loan_status = 4
+      AND l.duration = 1
+      AND l.total_payment > 0
+      AND {_BAD_DEBT_PARTIAL_LUMP_PREDICATE}"""
+        return [(closed, "l.payment_date"), (partial, "pay.created_at")]
+
+    conditions = (
+        _EXTRADANA_SETTING_CONDITION if loan_type == "extradana"
+        else resolve_loan_conditions(loan_type, db)
+    )
+    principal = "ROUND(l.total_loan / l.duration, 0)"
+    fee = "COALESCE(ROUND(l.admin_fee / l.duration, 0), 0)"
+    remaining = "GREATEST(tlh.monthly - pay.paid_before, 0)"
+    owed = f"ROUND({remaining} * {principal} / tlh.monthly, 0)"
+    closed = f"""{select}
+        tlh.id AS row_id,
+        {principal} AS amount_owed,
+        {fee} AS admin_fee,
+        tlh.due_date AS repayment_date,
+        tlh.payment_date AS recovery_date,
+        {principal} + {fee} AS recovery_amount,
+        0 AS new_amount_owed
+    FROM td_loan_history tlh
+    INNER JOIN td_loan l ON tlh.loan_form_id = l.id {joins}
+    WHERE tlh.due_date IS NOT NULL
+      AND l.id_karyawan IS NOT NULL
+      AND {conditions}
+      AND tlh.status = 2
+      AND {_BAD_DEBT_INSTALLMENT_PREDICATE}"""
+    partial = f"""{select}
+        tlh.id AS row_id,
+        {owed} AS amount_owed,
+        {remaining} - {owed} AS admin_fee,
+        tlh.due_date AS repayment_date,
+        pay.created_at AS recovery_date,
+        pay.amount AS recovery_amount,
+        GREATEST({remaining} - pay.amount, 0) AS new_amount_owed
+    FROM td_loan_history tlh
+    INNER JOIN td_loan l ON tlh.loan_form_id = l.id {joins}
+    INNER JOIN {_BAD_DEBT_LIST_PAYMENTS_INSTALLMENT_SQL} pay ON pay.row_ref = tlh.id
+    WHERE tlh.status = 4
+      AND tlh.monthly > 0
+      AND l.id_karyawan IS NOT NULL
+      AND {conditions}
+      AND {_BAD_DEBT_PARTIAL_INSTALLMENT_PREDICATE}"""
+    return [(closed, "tlh.payment_date"), (partial, "pay.created_at")]
+
+
+def get_bad_debt_recovery_list(db: Session, *, loan_type: str = "all", page: int = 1, page_size: int = 20,
+                               start_date: str = None, end_date: str = None, **org_filters) -> tuple[int, list[dict]]:
+    """(total rows, one page of recovery rows), newest recovery first. org_filters are the
+    keyword filters of _append_loan_org_filters."""
+    products = {"all": ALL_LOAN_TYPES, "installment": ("extradana", "aku_cicil"), "loan": ("kasbon",)}.get(
+        loan_type, (loan_type,)
+    )
+    params = {}
+    branches = []
+    for product in products:
+        for query, date_column in _bad_debt_list_sources(product, db):
+            query = _append_loan_org_filters(query, params, db=db, **org_filters)
+            branches.append(append_date_filters(
+                query, params, start_date=start_date, end_date=end_date, date_column=date_column
+            ))
+    union = " UNION ALL ".join(f"({branch})" for branch in branches)
+
+    total = db.execute(text(f"SELECT COUNT(*) FROM ({union}) r"), params).scalar() or 0
+    rows = db.execute(
+        text(f"""
+            SELECT r.*, r.amount_owed + r.admin_fee AS total_overdue,
+                DATEDIFF(r.recovery_date, r.repayment_date) AS days_overdue
+            FROM ({union}) r
+            ORDER BY r.recovery_date DESC, r.loan_id DESC, r.row_id DESC, r.new_amount_owed
+            LIMIT :limit OFFSET :offset
+        """),
+        {**params, "limit": page_size, "offset": (page - 1) * page_size},
+    ).mappings()
+
+    money = ("amount_owed", "admin_fee", "total_overdue", "recovery_amount", "new_amount_owed")
+    results = []
+    for row in rows:
+        item = dict(row)
+        item.pop("row_id")
+        item.update({key: int(item[key] or 0) for key in money})
+        item["repayment_date"] = item["repayment_date"].strftime("%Y-%m-%d")
+        item["recovery_date"] = item["recovery_date"].strftime("%Y-%m-%d")
+        results.append(item)
+    return total, results
 
 
 def get_bad_debt_recovery_monthly_summary(db: Session,

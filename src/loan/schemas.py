@@ -510,3 +510,35 @@ class DisbursementExpectedReturnMonthlyResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class BadDebtRecoveryItem(BaseModel):
+    employee_name: Optional[str] = None
+    employee_id: int
+    employer: Optional[str] = None
+    sourced_to: Optional[str] = None
+    project: Optional[str] = None
+    segment: Optional[str] = None
+    sub_segment: Optional[str] = None
+    product_type: Optional[str] = None
+    loan_type: str
+    loan_id: int
+    amount_owed: int
+    admin_fee: int
+    total_overdue: int
+    repayment_date: str
+    days_overdue: int
+    recovery_date: str
+    recovery_amount: int
+    new_amount_owed: int
+
+
+class BadDebtRecoveryListResponse(BaseModel):
+    status: str
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+    has_next: bool
+    results: List[BadDebtRecoveryItem]
+    message: Optional[str] = None
