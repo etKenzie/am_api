@@ -1,6 +1,7 @@
-from typing import List, Optional
+from datetime import date
+from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 try:
     # Try relative imports first (for Docker)
@@ -13,6 +14,8 @@ except ImportError:
 
 
 router = APIRouter(prefix="/loan", tags=["loan"])
+
+_SUB_SEGMENT_PATTERN = r"^(\d*|all_bfsi|all_non_bfsi)$"
 
 
 
@@ -1018,6 +1021,64 @@ def get_bad_debt_recovery(
             "principal_rate": 0,
             "admin_fee_rate": 0,
             "loan_request_count": 0
+        }
+
+
+@router.get("/bad-debt-recovery/list", response_model=schemas.BadDebtRecoveryListResponse)
+def get_bad_debt_recovery_list(
+    start_date: date = None,
+    end_date: date = None,
+    employer: str = None,
+    sourced_to: str = None,
+    project: str = None,
+    client_segment: str = Query(None, pattern=_SUB_SEGMENT_PATTERN),
+    segment: str = Query(None, pattern=r"^\d*$"),
+    sub_segment: str = Query(None, pattern=_SUB_SEGMENT_PATTERN),
+    product_type: str = Query(None, pattern=r"^\d*$"),
+    loan_type: Literal["all", "loan", "kasbon", "installment", "extradana", "aku_cicil"] = "all",
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db)
+):
+    """Detail rows behind /loan/bad-debt-recovery (same M+3 rule), newest recovery first.
+    start_date/end_date filter on recovery date."""
+    if employer and employer not in crud.ALLOWED_COMPANIES:
+        raise HTTPException(status_code=422, detail="Unknown employer")
+
+    try:
+        total, results = crud.get_bad_debt_recovery_list(
+            db,
+            employer_filter=employer,
+            sourced_to_filter=sourced_to,
+            project_filter=project,
+            client_segment_filter=crud.build_segment_filter(client_segment, segment, sub_segment),
+            product_type_filter=product_type,
+            start_date=start_date and start_date.isoformat(),
+            end_date=end_date and end_date.isoformat(),
+            loan_type=loan_type,
+            page=page,
+            page_size=page_size,
+        )
+        total_pages = -(-total // page_size)
+        return {
+            "status": "success",
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": total_pages,
+            "has_next": page < total_pages,
+            "results": results,
+        }
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": str(e),
+            "total": 0,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": 0,
+            "has_next": False,
+            "results": [],
         }
 
 

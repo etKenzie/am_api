@@ -1,0 +1,805 @@
+{
+  "info": {
+    "name": "Executive Dashboard - Bad Debt Recovery List (VHRIS-3467)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8001"
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Nilai filter",
+      "item": [
+        {
+          "name": "Daftar pilihan filter",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/filters",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "filters"
+              ],
+              "query": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Daftar recovery",
+      "item": [
+        {
+          "name": "Tanpa filter",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": []
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Halaman 2",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?page=2&page_size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "2"
+                },
+                {
+                  "key": "page_size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter bebas (centang yang dipakai)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?page=1&page_size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "20"
+                },
+                {
+                  "key": "employer",
+                  "value": "PT Valdo Sumber Daya Mandiri",
+                  "disabled": true
+                },
+                {
+                  "key": "sourced_to",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "project",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "segment",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "sub_segment",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "product_type",
+                  "value": "2",
+                  "disabled": true
+                },
+                {
+                  "key": "loan_type",
+                  "value": "all",
+                  "disabled": true
+                },
+                {
+                  "key": "start_date",
+                  "value": "2026-07-01",
+                  "disabled": true
+                },
+                {
+                  "key": "end_date",
+                  "value": "2026-09-30",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Employer",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?employer=PT Valdo Sumber Daya Mandiri",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "employer",
+                  "value": "PT Valdo Sumber Daya Mandiri"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Segment",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?segment=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "segment",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sub-Segment (semua BFSI)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?sub_segment=all_bfsi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "sub_segment",
+                  "value": "all_bfsi"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Product Type",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?product_type=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "product_type",
+                  "value": "2"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kombinasi (AND)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?employer=PT Valdo Sumber Daya Mandiri&segment=1&product_type=2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "employer",
+                  "value": "PT Valdo Sumber Daya Mandiri"
+                },
+                {
+                  "key": "segment",
+                  "value": "1"
+                },
+                {
+                  "key": "product_type",
+                  "value": "2"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cicilan saja",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?loan_type=installment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "loan_type",
+                  "value": "installment"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rentang Recovery Date",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?start_date=2026-07-01&end_date=2026-09-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "2026-07-01"
+                },
+                {
+                  "key": "end_date",
+                  "value": "2026-09-30"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('urut Recovery Date terbaru', () => { const d = b.results.map(r => r.recovery_date); pm.expect(d).to.eql([...d].sort().reverse()); });",
+                  "pm.test('New Amount Owed konsisten', () => b.results.forEach(r => pm.expect(r.new_amount_owed).to.eql(Math.max(r.total_overdue - r.recovery_amount, 0))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hasil kosong",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?project=tidak-ada",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "project",
+                  "value": "tidak-ada"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "pm.test('200 dan status success', () => { pm.response.to.have.status(200); pm.expect(b.status).to.eql('success'); });",
+                  "pm.test('kosong dan pagination valid', () => { pm.expect(b.results).to.eql([]); pm.expect(b.total).to.eql(0); pm.expect(b.has_next).to.eql(false); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Cocokkan dengan ringkasan",
+      "item": [
+        {
+          "name": "Ringkasan (total_recovery)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery?loan_type=all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery"
+              ],
+              "query": [
+                {
+                  "key": "loan_type",
+                  "value": "all"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('summaryTotal', pm.response.json().total_recovery);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Total daftar = ringkasan",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?page_size=100&page=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "page_size",
+                  "value": "100"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const b = pm.response.json();",
+                  "let sum = Number(pm.collectionVariables.get('runningSum') || 0);",
+                  "const page = Number(pm.request.url.query.get('page'));",
+                  "if (page === 1) sum = 0;",
+                  "sum += b.results.reduce((a, r) => a + r.recovery_amount, 0);",
+                  "pm.collectionVariables.set('runningSum', sum);",
+                  "if (b.has_next) {",
+                  "  pm.sendRequest(pm.variables.replaceIn('{{baseUrl}}/loan/bad-debt-recovery/list?page_size=100&page=2'), (e, res) => {",
+                  "    const total = sum + res.json().results.reduce((a, r) => a + r.recovery_amount, 0);",
+                  "    pm.test('jumlah recovery_amount = ringkasan', () => { pm.expect(res.json().has_next).to.eql(false); pm.expect(total).to.eql(Number(pm.collectionVariables.get('summaryTotal'))); });",
+                  "  });",
+                  "} else {",
+                  "  pm.test('jumlah recovery_amount = ringkasan', () => pm.expect(sum).to.eql(Number(pm.collectionVariables.get('summaryTotal'))));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Input tidak valid",
+      "item": [
+        {
+          "name": "page = 0",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?page=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ditolak 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "page_size > 100",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?page_size=101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "page_size",
+                  "value": "101"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ditolak 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "loan_type salah",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?loan_type=x",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "loan_type",
+                  "value": "x"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ditolak 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "employer tidak dikenal",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?employer=x",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "employer",
+                  "value": "x"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ditolak 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "segment bukan angka",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?segment=a",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "segment",
+                  "value": "a"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ditolak 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "tanggal salah",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/loan/bad-debt-recovery/list?start_date=kemarin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "loan",
+                "bad-debt-recovery",
+                "list"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "kemarin"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ditolak 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
